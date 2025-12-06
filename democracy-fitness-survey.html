@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>민주주의 피트니스 효과성 측정 도구</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/pretendard/1.3.9/variable/pretendardvariable.min.css" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Pretendard Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    
+    @media print {
+      body { background: white !important; }
+      .no-print { display: none !important; }
+      .survey-content { box-shadow: none !important; margin: 0 !important; padding: 40px !important; }
+      .print-only { display: block !important; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useRef } = React;
+
+    // 근육별 데이터
+    const muscleData = {
+      의견: { color: '#E74C3C', icon: '💬', areas: ['B'] },
+      경청: { color: '#3498DB', icon: '👂', areas: ['A', 'C'] },
+      공감: { color: '#E91E63', icon: '💗', areas: ['A', 'C'] },
+      동원: { color: '#9C27B0', icon: '🤝', areas: ['D'] },
+      '언어적 자신감': { color: '#FF9800', icon: '🎤', areas: ['D'] },
+      의견불일치: { color: '#795548', icon: '⚖️', areas: ['B'] },
+      타협: { color: '#607D8B', icon: '🤲', areas: ['B'] },
+      호기심: { color: '#00BCD4', icon: '🔍', areas: ['B', 'C'] },
+      활동가: { color: '#4CAF50', icon: '✊', areas: ['D'] },
+      용기: { color: '#F44336', icon: '🦁', areas: ['D'] },
+    };
+
+    // 영역별 설문 데이터
+    const surveyAreas = {
+      A: {
+        name: '연결성',
+        description: '타인 및 공동체와의 심리적 연결감',
+        muscles: ['공감', '경청'],
+        type: 'ios',
+        questions: [
+          { id: 'A1', text: '나와 \'오늘 처음 만난 사람들\' 사이의 관계를 가장 잘 나타내는 그림은?' },
+          { id: 'A2', text: '나와 \'내가 속한 지역사회/공동체\' 사이의 관계를 가장 잘 나타내는 그림은?' },
+        ]
+      },
+      B: {
+        name: '지적 개방성',
+        description: '의견 유연성과 불확실성 수용',
+        muscles: ['의견', '의견불일치', '타협', '호기심'],
+        type: 'likert',
+        questions: [
+          { id: 'B1', text: '나는 내 생각이 틀릴 수도 있다는 것을 인정할 수 있다.' },
+          { id: 'B2', text: '새로운 정보나 근거를 접하면, 내 의견을 바꿀 준비가 되어 있다.' },
+          { id: 'B3', text: '어떤 주제에 대해 "모르겠다"고 말하는 것은 부끄러운 일이 아니다.' },
+          { id: 'B4', text: '나와 다른 의견을 가진 사람의 주장에도 일리가 있을 수 있다고 생각한다.' },
+          { id: 'B5', text: '의견이 다른 사람과 대화하면 오히려 내 생각이 더 깊어진다.' },
+          { id: 'B6', text: '복잡한 문제에는 정답이 하나만 있는 것이 아닐 수 있다.' },
+        ]
+      },
+      C: {
+        name: '경청 능력',
+        description: '적극적이고 공감적인 듣기',
+        muscles: ['경청', '공감', '호기심'],
+        type: 'likert',
+        questions: [
+          { id: 'C1', text: '다른 사람이 말할 때, 그 사람의 감정까지 느끼려고 노력한다.' },
+          { id: 'C2', text: '상대방의 말을 들을 때, 그 사람의 입장에서 생각해보려 한다.' },
+          { id: 'C3', text: '대화할 때, 상대방이 무슨 말을 하려는지 끝까지 듣는 편이다.' },
+          { id: 'C4', text: '상대방의 말에서 중요한 부분을 잘 파악할 수 있다.' },
+          { id: 'C5', text: '대화 중에 적절한 질문을 통해 상대방의 이야기를 더 잘 이해하려 한다.' },
+          { id: 'C6', text: '내가 잘 듣고 있다는 것을 상대방이 느낄 수 있도록 반응한다.' },
+        ]
+      },
+      D: {
+        name: '시민 효능감',
+        description: '민주적 참여 역량과 자신감',
+        muscles: ['동원', '활동가', '용기', '언어적 자신감'],
+        type: 'likert',
+        questions: [
+          { id: 'D1', text: '나는 내 의견을 다른 사람들 앞에서 자신있게 말할 수 있다.' },
+          { id: 'D2', text: '내가 행동하면 주변이나 사회에 변화를 만들 수 있다고 믿는다.' },
+          { id: 'D3', text: '불의하거나 잘못된 상황을 보면 목소리를 낼 용기가 있다.' },
+          { id: 'D4', text: '다수의 의견과 다르더라도 내 생각을 표현할 수 있다.' },
+          { id: 'D5', text: '지역사회나 공동체 활동에 참여하는 것이 의미있다고 생각한다.' },
+          { id: 'D6', text: '다른 사람들을 모아서 함께 무언가를 해낼 수 있다.' },
+        ]
+      }
+    };
+
+    // IOS Scale 원 그림 컴포넌트
+    const IOSCircles = () => (
+      <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', margin: '16px 0', flexWrap: 'wrap' }}>
+        {[1,2,3,4,5,6,7].map(n => {
+          const overlap = (n - 1) * 8;
+          return (
+            <div key={n} style={{ textAlign: 'center' }}>
+              <svg width="60" height="40" viewBox="0 0 60 40">
+                <circle cx={18} cy={20} r={14} fill="none" stroke="#3498DB" strokeWidth="2"/>
+                <circle cx={42 - overlap} cy={20} r={14} fill="none" stroke="#E74C3C" strokeWidth="2"/>
+                <text x={18} y={24} textAnchor="middle" fontSize="8" fill="#3498DB">나</text>
+                <text x={42 - overlap} y={24} textAnchor="middle" fontSize="8" fill="#E74C3C">타인</text>
+              </svg>
+              <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#555' }}>{n}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+
+    // 리커트 척도 컴포넌트
+    const LikertScale = () => (
+      <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', margin: '8px 0' }}>
+        {[
+          { n: 1, label: '전혀\n그렇지 않다' },
+          { n: 2, label: '그렇지\n않다' },
+          { n: 3, label: '보통\n이다' },
+          { n: 4, label: '그렇다' },
+          { n: 5, label: '매우\n그렇다' },
+        ].map(({ n, label }) => (
+          <div key={n} style={{ textAlign: 'center', minWidth: '50px' }}>
+            <div style={{ 
+              width: '32px', height: '32px', borderRadius: '50%', 
+              border: '2px solid #1E4D78', display: 'flex', alignItems: 'center', 
+              justifyContent: 'center', margin: '0 auto 4px', fontWeight: 'bold', color: '#1E4D78'
+            }}>{n}</div>
+            <div style={{ fontSize: '10px', color: '#666', whiteSpace: 'pre-line', lineHeight: 1.2 }}>{label}</div>
+          </div>
+        ))}
+      </div>
+    );
+
+    // 메인 앱 컴포넌트
+    function App() {
+      const [selectedMuscles, setSelectedMuscles] = useState([]);
+      const [showSurvey, setShowSurvey] = useState(false);
+      const surveyRef = useRef(null);
+
+      const toggleMuscle = (muscle) => {
+        setSelectedMuscles(prev => 
+          prev.includes(muscle) 
+            ? prev.filter(m => m !== muscle)
+            : [...prev, muscle]
+        );
+      };
+
+      const getSelectedAreas = () => {
+        const areas = new Set();
+        selectedMuscles.forEach(muscle => {
+          muscleData[muscle].areas.forEach(area => areas.add(area));
+        });
+        return Array.from(areas).sort();
+      };
+
+      const getTotalQuestions = () => {
+        return getSelectedAreas().reduce((sum, area) => sum + surveyAreas[area].questions.length, 0);
+      };
+
+      const downloadPDF = () => {
+        const element = surveyRef.current;
+        const opt = {
+          margin: [10, 10, 10, 10],
+          filename: `민주주의피트니스_${selectedMuscles.join('_')}_설문.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(element).save();
+      };
+
+      if (showSurvey) {
+        const selectedAreas = getSelectedAreas();
+        
+        return (
+          <div style={{ minHeight: '100vh', background: '#f5f5f5' }}>
+            {/* 상단 컨트롤 바 */}
+            <div className="no-print" style={{ 
+              position: 'sticky', top: 0, background: 'linear-gradient(135deg, #1E4D78 0%, #2E6B99 100%)', 
+              padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.2)', zIndex: 100
+            }}>
+              <button onClick={() => setShowSurvey(false)} style={{
+                background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', 
+                padding: '10px 20px', borderRadius: '8px', cursor: 'pointer', fontSize: '14px',
+                display: 'flex', alignItems: 'center', gap: '8px'
+              }}>
+                ← 근육 다시 선택
+              </button>
+              <div style={{ color: 'white', fontSize: '14px' }}>
+                선택된 근육: {selectedMuscles.map(m => (
+                  <span key={m} style={{ 
+                    background: muscleData[m].color, padding: '4px 10px', borderRadius: '12px', 
+                    marginLeft: '6px', fontSize: '12px' 
+                  }}>{muscleData[m].icon} {m}</span>
+                ))}
+              </div>
+              <button onClick={downloadPDF} style={{
+                background: '#E74C3C', border: 'none', color: 'white', 
+                padding: '12px 24px', borderRadius: '8px', cursor: 'pointer', fontSize: '14px',
+                fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px'
+              }}>
+                📥 PDF 다운로드
+              </button>
+            </div>
+
+            {/* 설문 내용 */}
+            <div ref={surveyRef} className="survey-content" style={{ 
+              maxWidth: '800px', margin: '24px auto', background: 'white', 
+              padding: '48px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', borderRadius: '12px'
+            }}>
+              {/* 헤더 */}
+              <div style={{ textAlign: 'center', marginBottom: '32px', borderBottom: '3px solid #1E4D78', paddingBottom: '24px' }}>
+                <h1 style={{ color: '#1E4D78', fontSize: '28px', marginBottom: '8px' }}>민주주의 피트니스</h1>
+                <h2 style={{ color: '#555', fontSize: '18px', fontWeight: 'normal' }}>효과성 측정 설문</h2>
+                <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  {selectedMuscles.map(m => (
+                    <span key={m} style={{ 
+                      background: muscleData[m].color, color: 'white', padding: '6px 14px', 
+                      borderRadius: '16px', fontSize: '13px' 
+                    }}>{muscleData[m].icon} {m} 근육</span>
+                  ))}
+                </div>
+              </div>
+
+              {/* 응답 안내 */}
+              <div style={{ background: '#F8F9FA', padding: '20px', borderRadius: '8px', marginBottom: '32px', border: '1px solid #E9ECEF' }}>
+                <h3 style={{ color: '#1E4D78', marginBottom: '12px', fontSize: '16px' }}>📋 응답 방법 안내</h3>
+                <p style={{ color: '#555', lineHeight: 1.7, fontSize: '14px' }}>
+                  각 문항을 읽고, 평소 자신의 생각이나 행동에 가장 가까운 번호에 ○표 해 주세요.<br/>
+                  <span style={{ color: '#888', fontStyle: 'italic' }}>정답이 없으며, 솔직하게 응답해 주시면 됩니다.</span>
+                </p>
+              </div>
+
+              {/* 영역별 설문 */}
+              {selectedAreas.map(areaKey => {
+                const area = surveyAreas[areaKey];
+                return (
+                  <div key={areaKey} style={{ marginBottom: '40px' }}>
+                    <div style={{ 
+                      background: 'linear-gradient(135deg, #1E4D78 0%, #2E6B99 100%)', 
+                      color: 'white', padding: '16px 20px', borderRadius: '8px 8px 0 0'
+                    }}>
+                      <h3 style={{ fontSize: '18px', marginBottom: '4px' }}>{areaKey}. {area.name}</h3>
+                      <p style={{ fontSize: '13px', opacity: 0.9 }}>{area.description}</p>
+                      <div style={{ marginTop: '8px', fontSize: '11px', opacity: 0.8 }}>
+                        관련 근육: {area.muscles.filter(m => selectedMuscles.includes(m)).join(', ')}
+                      </div>
+                    </div>
+                    
+                    <div style={{ border: '1px solid #E9ECEF', borderTop: 'none', borderRadius: '0 0 8px 8px', padding: '20px' }}>
+                      {area.type === 'ios' && (
+                        <div style={{ marginBottom: '20px' }}>
+                          <p style={{ fontSize: '13px', color: '#666', marginBottom: '12px', textAlign: 'center' }}>
+                            아래 그림에서 두 원이 겹치는 정도가 관계의 가까움을 나타냅니다.<br/>
+                            1 = 거의 겹치지 않음 (멀다) ~ 7 = 거의 완전히 겹침 (가깝다)
+                          </p>
+                          <IOSCircles />
+                        </div>
+                      )}
+                      
+                      {area.type === 'likert' && (
+                        <div style={{ marginBottom: '16px', padding: '12px', background: '#FAFAFA', borderRadius: '8px' }}>
+                          <LikertScale />
+                        </div>
+                      )}
+
+                      {area.questions.map((q, idx) => (
+                        <div key={q.id} style={{ 
+                          padding: '16px', marginBottom: '12px', 
+                          background: idx % 2 === 0 ? '#FAFAFA' : 'white',
+                          borderRadius: '8px', border: '1px solid #EAEAEA'
+                        }}>
+                          <div style={{ display: 'flex', gap: '12px' }}>
+                            <span style={{ 
+                              background: '#1E4D78', color: 'white', width: '28px', height: '28px',
+                              borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              fontSize: '13px', fontWeight: 'bold', flexShrink: 0
+                            }}>{idx + 1}</span>
+                            <div style={{ flex: 1 }}>
+                              <p style={{ fontSize: '15px', color: '#333', marginBottom: '12px', lineHeight: 1.6 }}>{q.text}</p>
+                              {area.type === 'ios' ? (
+                                <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                                  {[1,2,3,4,5,6,7].map(n => (
+                                    <div key={n} style={{ 
+                                      width: '36px', height: '36px', border: '2px solid #3498DB',
+                                      borderRadius: '50%', display: 'flex', alignItems: 'center', 
+                                      justifyContent: 'center', fontSize: '14px', fontWeight: 'bold', color: '#3498DB'
+                                    }}>{n}</div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                                  {[1,2,3,4,5].map(n => (
+                                    <div key={n} style={{ 
+                                      width: '36px', height: '36px', border: '2px solid #1E4D78',
+                                      borderRadius: '50%', display: 'flex', alignItems: 'center', 
+                                      justifyContent: 'center', fontSize: '14px', fontWeight: 'bold', color: '#1E4D78'
+                                    }}>{n}</div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* 푸터 */}
+              <div style={{ marginTop: '40px', padding: '20px', background: '#FFF9E6', borderRadius: '8px', border: '1px solid #FFE082' }}>
+                <p style={{ fontSize: '12px', color: '#666', textAlign: 'center', lineHeight: 1.8 }}>
+                  본 측정 도구는 민주주의 피트니스 훈련의 철학에 맞추어 기존 학술 도구들을 조합하고 번안한 것입니다.<br/>
+                  <span style={{ color: '#999' }}>
+                    참고: IOS Scale (Aron et al., 1992), Intellectual Humility Scale (Leary et al., 2017), 
+                    AELS (Bodie, 2011), Civic Engagement Scale (Doolittle & Faul, 2013)
+                  </span>
+                </p>
+              </div>
+
+              {/* 인쇄용 날짜 */}
+              <div className="print-only" style={{ marginTop: '24px', textAlign: 'right', fontSize: '11px', color: '#999' }}>
+                생성일: {new Date().toLocaleDateString('ko-KR')}
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div style={{ minHeight: '100vh', padding: '40px 20px' }}>
+          <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+            {/* 헤더 */}
+            <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+              <h1 style={{ color: 'white', fontSize: '36px', marginBottom: '12px', textShadow: '0 2px 10px rgba(0,0,0,0.2)' }}>
+                🏋️ 민주주의 피트니스
+              </h1>
+              <h2 style={{ color: 'rgba(255,255,255,0.9)', fontSize: '20px', fontWeight: 'normal' }}>
+                효과성 측정 설문 생성기
+              </h2>
+              <p style={{ color: 'rgba(255,255,255,0.8)', marginTop: '16px', fontSize: '15px' }}>
+                훈련할 근육을 선택하면, 해당 근육에 맞는 측정 설문을 확인하고 PDF로 다운로드할 수 있습니다.
+              </p>
+            </div>
+
+            {/* 근육 선택 그리드 */}
+            <div style={{ 
+              background: 'white', borderRadius: '16px', padding: '32px', 
+              boxShadow: '0 10px 40px rgba(0,0,0,0.2)' 
+            }}>
+              <h3 style={{ color: '#333', marginBottom: '8px', fontSize: '18px' }}>
+                📌 훈련할 민주주의 근육을 선택하세요
+              </h3>
+              <p style={{ color: '#888', marginBottom: '24px', fontSize: '14px' }}>
+                복수 선택 가능합니다. 선택한 근육에 해당하는 측정 영역이 자동으로 포함됩니다.
+              </p>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '12px' }}>
+                {Object.entries(muscleData).map(([muscle, data]) => {
+                  const isSelected = selectedMuscles.includes(muscle);
+                  return (
+                    <button
+                      key={muscle}
+                      onClick={() => toggleMuscle(muscle)}
+                      style={{
+                        padding: '16px 12px',
+                        border: isSelected ? `3px solid ${data.color}` : '2px solid #E0E0E0',
+                        borderRadius: '12px',
+                        background: isSelected ? `${data.color}15` : 'white',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '8px'
+                      }}
+                    >
+                      <span style={{ fontSize: '28px' }}>{data.icon}</span>
+                      <span style={{ 
+                        fontSize: '14px', fontWeight: isSelected ? 'bold' : 'normal',
+                        color: isSelected ? data.color : '#555'
+                      }}>{muscle}</span>
+                      {isSelected && (
+                        <span style={{ 
+                          fontSize: '11px', color: 'white', background: data.color,
+                          padding: '2px 8px', borderRadius: '10px'
+                        }}>선택됨</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 선택 정보 */}
+              {selectedMuscles.length > 0 && (
+                <div style={{ 
+                  marginTop: '32px', padding: '24px', background: '#F8F9FA', 
+                  borderRadius: '12px', border: '1px solid #E9ECEF' 
+                }}>
+                  <h4 style={{ color: '#1E4D78', marginBottom: '16px', fontSize: '16px' }}>📊 선택된 측정 구성</h4>
+                  
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+                    {selectedMuscles.map(m => (
+                      <span key={m} style={{ 
+                        background: muscleData[m].color, color: 'white', 
+                        padding: '6px 14px', borderRadius: '16px', fontSize: '13px' 
+                      }}>{muscleData[m].icon} {m}</span>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                    {getSelectedAreas().map(areaKey => {
+                      const area = surveyAreas[areaKey];
+                      return (
+                        <div key={areaKey} style={{ 
+                          background: 'white', padding: '16px', borderRadius: '8px',
+                          border: '1px solid #DEE2E6'
+                        }}>
+                          <div style={{ fontWeight: 'bold', color: '#1E4D78', marginBottom: '4px' }}>
+                            {areaKey}. {area.name}
+                          </div>
+                          <div style={{ fontSize: '13px', color: '#666' }}>
+                            {area.questions.length}문항 ({area.type === 'ios' ? '1-7점' : '1-5점'} 척도)
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ 
+                    marginTop: '20px', padding: '12px 16px', background: '#E3F2FD', 
+                    borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                  }}>
+                    <span style={{ color: '#1565C0', fontWeight: 'bold' }}>
+                      총 {getTotalQuestions()}문항 / 예상 소요시간 약 {Math.ceil(getTotalQuestions() * 0.3)}분
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* 설문 확인 버튼 */}
+              <div style={{ marginTop: '32px', textAlign: 'center' }}>
+                <button
+                  onClick={() => setShowSurvey(true)}
+                  disabled={selectedMuscles.length === 0}
+                  style={{
+                    padding: '16px 48px',
+                    fontSize: '18px',
+                    fontWeight: 'bold',
+                    color: 'white',
+                    background: selectedMuscles.length > 0 
+                      ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' 
+                      : '#CCC',
+                    border: 'none',
+                    borderRadius: '12px',
+                    cursor: selectedMuscles.length > 0 ? 'pointer' : 'not-allowed',
+                    boxShadow: selectedMuscles.length > 0 ? '0 4px 15px rgba(102, 126, 234, 0.4)' : 'none',
+                    transition: 'all 0.3s'
+                  }}
+                >
+                  {selectedMuscles.length > 0 ? '설문 확인 및 PDF 다운로드 →' : '근육을 선택해주세요'}
+                </button>
+              </div>
+            </div>
+
+            {/* 푸터 */}
+            <div style={{ textAlign: 'center', marginTop: '32px', color: 'rgba(255,255,255,0.7)', fontSize: '13px' }}>
+              민주주의 피트니스 | 자유스콜레
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
